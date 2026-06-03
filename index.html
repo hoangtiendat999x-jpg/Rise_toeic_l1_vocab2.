@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học Ngoại Ngữ Tương Tác - Đề Ngẫu Nhiên</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Thư viện LZString giúp nén đường link siêu nhỏ, chống lỗi URI Too Long -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+    <style>
+        * {
+            font-family: 'Inter', sans-serif !important;
+        }
+        /* Custom Scrollbar for conversation */
+        .conv-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .conv-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .conv-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #e5e7eb;
+            border-radius: 20px;
+        }
+        .conv-scrollbar::-webkit-scrollbar-thumb:hover {
+            background-color: #d1d5db;
+        }
+        /* Prevent selection during resize */
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Fade in animation for AI result */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="h-screen flex flex-col bg-gray-50 overflow-hidden">
+
+    <!-- 1. HEADER CHÍNH -->
+    <header class="bg-[#c2410c] text-white p-5 lg:px-8 flex items-center justify-between shadow-md shrink-0">
+        <div>
+            <h1 id="header-title" class="text-3xl font-bold uppercase tracking-wide flex items-center flex-wrap gap-2">
+                VOCABULARY LIST
+                <span id="teacher-badge" class="hidden text-[13px] font-bold bg-white text-[#c2410c] px-4 py-1.5 rounded-full tracking-normal shadow-sm">
+                    GIÁO VIÊN CHẤM BÀI
+                </span>
+            </h1>
+            <p id="header-subtitle" class="text-orange-100 text-[13px] tracking-[0.2em] uppercase mt-1 font-medium">VOCABULARY PREPARATION</p>
+        </div>
+        <button class="border-2 border-white/70 hover:border-white hover:bg-white/10 text-white font-semibold py-2 px-6 rounded-full transition-all text-sm tracking-wide">
+            TOEIC: Lesson 1 (Vocab 2)
+        </button>
+    </header>
+
+    <!-- 2. THANH ĐIỀU HƯỚNG TABS -->
+    <nav class="bg-white border-b border-gray-200 shadow-sm shrink-0">
+        <div id="tabs-container" class="flex overflow-x-auto py-3 px-4 lg:px-8 gap-3 items-center md:justify-center" style="scrollbar-width: none;">
+            <!-- Tabs will be rendered here by JS -->
+        </div>
+    </nav>
+
+    <!-- 3. KHU VỰC NỘI DUNG CHIA ĐÔI -->
+    <main id="main-container" class="flex-1 flex overflow-hidden relative">
+        
+        <!-- NỬA TRÁI -->
+        <div id="left-panel" class="h-full overflow-y-auto bg-white" style="width: 50%;">
+            <!-- Left content will be rendered here -->
+        </div>
+
+        <!-- THANH KÉO (RESIZER) -->
+        <div id="resizer" class="relative w-5 flex-shrink-0 cursor-col-resize flex flex-col items-center justify-center z-10 group hover:bg-gray-50">
+            <div id="resizer-line" class="absolute inset-y-0 w-[2px] bg-gray-200 transition-colors group-hover:bg-[#5850ec]"></div>
+            <div id="resizer-handle" class="z-10 bg-white border-2 border-gray-300 group-hover:border-[#5850ec] rounded-md h-12 w-6 flex items-center justify-center shadow-sm transition-colors">
+                <svg width="14" height="24" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="group-hover:stroke-[#5850ec] transition-colors" id="resizer-icon">
+                    <path d="M9 18l-6-6 6-6" />
+                    <path d="M15 18l6-6-6-6" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- NỬA PHẢI -->
+        <div id="right-panel" class="h-full overflow-y-auto" style="width: 50%;">
+            <!-- Right content will be rendered here -->
+        </div>
+
+    </main>
+
+    <!-- 4. FOOTER NỘP BÀI TỔNG -->
+    <footer class="bg-white border-t border-gray-200 py-4 px-5 lg:px-8 shrink-0 flex items-center justify-center gap-4 z-20 shadow-[0_-5px_15px_-3px_rgba(0,0,0,0.05)]">
+        <input 
+            id="student-name"
+            type="text" 
+            placeholder="HỌ VÀ TÊN CỦA BẠN..." 
+            class="border border-orange-200 rounded-md px-4 py-2.5 w-[280px] text-[14px] font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] transition-colors"
+        />
+        <button id="submit-btn" onclick="submitAllWork()" class="bg-[#ea580c] hover:bg-[#c2410c] text-white font-bold text-[14px] px-8 py-2.5 rounded-md shadow-md transition-colors uppercase tracking-wide">
+            Nộp toàn bộ bài làm
+        </button>
+    </footer>
+
+    <script>
+        // --- CÁC HÀM TIỆN ÍCH ---
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxuZJsyRgfrHVjQpxKTnhMW_dvLzauC6MLf43uDSk0a1tkMQ3cmLiasFgmi6Jjabl3D/exec"; 
+
+        const escapeHtml = (unsafe) => {
+            return (unsafe || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        };
+
+        function shuffleArray(array) {
+            const newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        }
+
+        // --- TÍNH NĂNG PHÁT ÂM THANH ---
+        window.playAudio = function(text) {
+            if (!('speechSynthesis' in window)) {
+                alert("Trình duyệt của bạn không hỗ trợ tính năng đọc âm thanh.");
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.pitch = 1.0; 
+            utterance.rate = 0.9;  
+            const voices = window.speechSynthesis.getVoices();
+            const ukVoice = voices.find(v => (v.lang === 'en-GB' || v.lang === 'en_GB') && v.name.toLowerCase().includes('female'))
+                         || voices.find(v => v.lang === 'en-GB' || v.lang === 'en_GB')
+                         || voices.find(v => v.lang.startsWith('en'));
+            if (ukVoice) utterance.voice = ukVoice;
+            window.speechSynthesis.speak(utterance);
+        };
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        }
+
+        // --- DỮ LIỆU TỪ VỰNG 47 TỪ ---
+        const VOCAB_LIST = [
+            { word: 'Reach for', type: 'phrs', vi: 'Với tới', phonetic: '/riːtʃ fɔːr/', example: "He tried to <strong>reach for</strong> the book on the top shelf." },
+            { word: 'Look out', type: 'phrs', vi: 'Nhìn ra ngoài', phonetic: '/lʊk aʊt/', example: "She likes to <strong>look out</strong> the window during her break." },
+            { word: 'Look at', type: 'phrs', vi: 'Nhìn vào', phonetic: '/lʊk æt/', example: "Please <strong>look at</strong> the board." },
+            { word: 'Tile', type: 'n', vi: 'Gạch', phonetic: '/taɪl/', example: "The bathroom floor has white <strong>tiles</strong>." },
+            { word: 'Install', type: 'v', vi: 'Lắp đặt', phonetic: '/ɪnˈstɔːl/', example: "They will <strong>install</strong> the new software tomorrow." },
+            { word: 'Lie down', type: 'phrs', vi: 'Nằm xuống', phonetic: '/laɪ daʊn/', example: "I have a headache, so I need to <strong>lie down</strong>." },
+            { word: 'Lie on', type: 'phrs', vi: 'Nằm trên', phonetic: '/laɪ ɒn/', example: "Don't <strong>lie on</strong> the cold floor." },
+            { word: 'Pay for', type: 'phrs', vi: 'Chi trả, thanh toán', phonetic: '/peɪ fɔːr/', example: "I will <strong>pay for</strong> the dinner tonight." },
+            { word: 'Suit', type: 'n', vi: 'Bộ đồ vest', phonetic: '/suːt/', example: "He looks very professional in that dark <strong>suit</strong>." },
+            { word: 'Tie', type: 'n', vi: 'Cà vạt', phonetic: '/taɪ/', example: "You must wear a <strong>tie</strong> to the meeting." },
+            { word: 'Sweep', type: 'v', vi: 'Quét nhà', phonetic: '/swiːp/', example: "Please <strong>sweep</strong> the floor after you finish." },
+            { word: 'Try on', type: 'phrs', vi: 'Thử', phonetic: '/traɪ ɒn/', example: "Can I <strong>try on</strong> these shoes?" },
+            { word: 'Polish', type: 'v', vi: 'Đánh bóng', phonetic: '/ˈpɒlɪʃ/', example: "He uses a special cream to <strong>polish</strong> his shoes." },
+            { word: 'Display', type: 'v', vi: 'Trưng bày', phonetic: '/dɪˈspleɪ/', example: "The store will <strong>display</strong> the new collection next week." },
+            { word: 'Item', type: 'n', vi: 'Món đồ', phonetic: '/ˈaɪtəm/', example: "This is the most expensive <strong>item</strong> in the shop." },
+            { word: 'Review', type: 'v', vi: 'Xem xét và đánh giá', phonetic: '/rɪˈvjuː/', example: "The manager will <strong>review</strong> your application soon." },
+            { word: 'Type', type: 'v', vi: 'Gõ phím', phonetic: '/taɪp/', example: "I can <strong>type</strong> very fast on my computer." },
+            { word: 'Sweater', type: 'n', vi: 'Áo len chui đầu', phonetic: '/ˈswetər/', example: "It's cold outside, you should wear a <strong>sweater</strong>." },
+            { word: 'A pair of', type: 'phrs', vi: 'Một đôi', phonetic: '/ə per əv/', example: "She bought <strong>a pair of</strong> new glasses." },
+            { word: 'Shoes', type: 'n', vi: 'Giày', phonetic: '/ʃuːz/', example: "These black <strong>shoes</strong> are very comfortable." },
+            { word: 'Bench', type: 'n', vi: 'Ghế dài', phonetic: '/bentʃ/', example: "We sat on a wooden <strong>bench</strong> in the park." },
+            { word: 'Adjust', type: 'v', vi: 'Điều chỉnh', phonetic: '/əˈdʒʌst/', example: "You can <strong>adjust</strong> the seat height for better comfort." },
+            { word: 'Glass', type: 'n', vi: 'Ly thủy tinh', phonetic: '/ɡlɑːs/', example: "Could I have a <strong>glass</strong> of water, please?" },
+            { word: 'Glasses', type: 'n', vi: 'Kính mắt', phonetic: '/ˈɡlɑːsɪz/', example: "He needs to wear <strong>glasses</strong> for reading." },
+            { word: 'Apron', type: 'n', vi: 'Tạp dề', phonetic: '/ˈeɪprən/', example: "The chef is wearing a white <strong>apron</strong>." },
+            { word: 'Homework', type: 'n', vi: 'Bài tập về nhà', phonetic: '/ˈhəʊmwɜːk/', example: "Have you finished your math <strong>homework</strong>?" },
+            { word: 'Cook', type: 'v', vi: 'Nấu ăn', phonetic: '/kʊk/', example: "My mother loves to <strong>cook</strong> traditional food." },
+            { word: 'Listen to', type: 'v', vi: 'Lắng nghe', phonetic: '/ˈlɪsn tuː/', example: "I like to <strong>listen to</strong> classical music." },
+            { word: 'Write', type: 'v', vi: 'Viết', phonetic: '/raɪt/', example: "Please <strong>write</strong> your name on this paper." },
+            { word: 'Teacher', type: 'n', vi: 'Giáo viên', phonetic: '/ˈtiːtʃər/', example: "Our English <strong>teacher</strong> is very kind." },
+            { word: 'Notebook', type: 'n', vi: 'Vở bài tập', phonetic: '/ˈnəʊtbʊk/', example: "I write all my notes in this small <strong>notebook</strong>." },
+            { word: 'Worker', type: 'n', vi: 'Người làm việc, công nhân', phonetic: '/ˈwɜːkər/', example: "The factory hired many new <strong>workers</strong>." },
+            { word: 'Student', type: 'n', vi: 'Học sinh, sinh viên', phonetic: '/ˈstjuːdnt/', example: "He is a medical <strong>student</strong> at the university." },
+            { word: 'Dress', type: 'n', vi: 'Đầm', phonetic: '/dres/', example: "She wore a beautiful red <strong>dress</strong> to the party." },
+            { word: 'Lesson', type: 'n', vi: 'Bài học', phonetic: '/ˈlesn/', example: "We learned a valuable <strong>lesson</strong> today." },
+            { word: 'Window', type: 'n', vi: 'Cửa sổ', phonetic: '/ˈwɪndəʊ/', example: "Please close the <strong>window</strong>, it's cold." },
+            { word: 'Climb', type: 'v', vi: 'Leo lên', phonetic: '/klaɪm/', example: "The monkey can <strong>climb</strong> the tree very quickly." },
+            { word: 'Document', type: 'n', vi: 'Tài liệu', phonetic: '/ˈdɒkjumənt/', example: "Please sign this <strong>document</strong> at the bottom." },
+            { word: 'Desk', type: 'n', vi: 'Bàn', phonetic: '/desk/', example: "He left his keys on his office <strong>desk</strong>." },
+            { word: 'Building', type: 'n', vi: 'Tòa nhà', phonetic: '/ˈbɪldɪŋ/', example: "That tall <strong>building</strong> is our new office." },
+            { word: 'Map', type: 'n', vi: 'Bản đồ', phonetic: '/mæp/', example: "We used a <strong>map</strong> to find the tourist attractions." },
+            { word: 'Equipment', type: 'n', vi: 'Thiết bị', phonetic: '/ɪˈkwɪpmənt/', example: "The gym has a lot of modern <strong>equipment</strong>." },
+            { word: 'Coat', type: 'n', vi: 'Áo khoác', phonetic: '/kəʊt/', example: "Don't forget to wear your <strong>coat</strong> when you go out." },
+            { word: 'Floor', type: 'n', vi: 'Sàn nhà', phonetic: '/flɔːr/', example: "The baby is playing on the <strong>floor</strong>." },
+            { word: 'Shelf', type: 'n', vi: 'Kệ', phonetic: '/ʃelf/', example: "I put the books on the top <strong>shelf</strong>." },
+            { word: 'Clothing shop', type: 'n', vi: 'Cửa hàng quần áo', phonetic: '/ˈkləʊðɪŋ ʃɒp/', example: "She works at a <strong>clothing shop</strong> in the mall." },
+            { word: 'Garden', type: 'n', vi: 'Vườn', phonetic: '/ˈɡɑːdn/', example: "They are planting roses in the <strong>garden</strong>." }
+        ];
+
+        // --- CƠ SỞ DỮ LIỆU CÂU HỎI TRẮC NGHIỆM GỐC (KÈM GIẢI THÍCH CHI TIẾT) ---
+        const RAW_TRAC_NGHIEM = [
+            { word: 'reach for', text: 'I had to ________ the top shelf to get the book.', vi: 'Tôi đã phải với tới kệ trên cùng để lấy cuốn sách.', wrong: ['type', 'sweep', 'polish'], context: "vì hành động lấy sách ở kệ trên cùng ('top shelf') đòi hỏi phải vươn tay ra.", extra: "<strong>top</strong> (adj): trên cùng, <strong>shelf</strong> (n): cái kệ, <strong>get</strong> (v): lấy" },
+            { word: 'look out', text: 'She likes to ________ the window.', vi: 'Cô ấy thích nhìn ra ngoài cửa sổ.', wrong: ['install', 'try on', 'cook'], context: "vì đi với danh từ 'window' (cửa sổ) tạo thành hành động ngắm nhìn ra bên ngoài.", extra: "<strong>window</strong> (n): cửa sổ, <strong>like</strong> (v): thích" },
+            { word: 'look at', text: 'Please ________ the board.', vi: 'Vui lòng nhìn vào bảng.', wrong: ['lie down', 'pay for', 'display'], context: "vì hành động hướng mắt vào tấm bảng ('the board') cần dùng cụm động từ này.", extra: "<strong>board</strong> (n): tấm bảng, <strong>please</strong> (adv): vui lòng" },
+            { word: 'tile', text: 'The bathroom floor is covered with white ________.', vi: 'Sàn phòng tắm được lát bằng những viên gạch trắng.', wrong: ['tie', 'apron', 'suit'], context: "vì 'white' (màu trắng) dùng để miêu tả vật liệu lót sàn phòng tắm.", extra: "<strong>bathroom</strong> (n): phòng tắm, <strong>cover</strong> (v): bao phủ" },
+            { word: 'install', text: 'We need to ________ new software.', vi: 'Chúng ta cần lắp đặt phần mềm mới.', wrong: ['climb', 'listen to', 'sweep'], context: "vì đi với tân ngữ 'new software' (phần mềm mới) chỉ hành động cài đặt lên máy tính.", extra: "<strong>software</strong> (n): phần mềm, <strong>need</strong> (v): cần" },
+            { word: 'lie down', text: "I'm tired, I want to ________.", vi: 'Tôi mệt rồi, tôi muốn nằm xuống.', wrong: ['reach for', 'review', 'adjust'], context: "vì người nói đang mệt ('tired') nên cần thực hiện hành động ngả lưng nghỉ ngơi.", extra: "<strong>tired</strong> (adj): mệt mỏi, <strong>want</strong> (v): muốn" },
+            { word: 'lie on', text: "Don't ________ the dirty floor.", vi: 'Đừng nằm trên sàn nhà bẩn.', wrong: ['write', 'cook', 'look out'], context: "vì 'the dirty floor' (sàn nhà bẩn) là một bề mặt, cần dùng cụm này để chỉ việc ngả lưng lên đó.", extra: "<strong>dirty</strong> (adj): bẩn, <strong>floor</strong> (n): sàn nhà" },
+            { word: 'pay for', text: 'I will ________ the meal tonight.', vi: 'Tôi sẽ thanh toán cho bữa ăn tối nay.', wrong: ['try on', 'display', 'type'], context: "vì 'the meal' (bữa ăn) là thứ cần được trả tiền sau khi sử dụng.", extra: "<strong>meal</strong> (n): bữa ăn, <strong>tonight</strong> (adv): tối nay" },
+            { word: 'suit', text: 'He wore a black ________ to the meeting.', vi: 'Anh ấy mặc một bộ đồ vest đen đến cuộc họp.', wrong: ['tile', 'glass', 'bench'], context: "vì 'black' (màu đen) miêu tả trang phục lịch sự thường mặc đi họp ('to the meeting').", extra: "<strong>meeting</strong> (n): cuộc họp, <strong>wear</strong> (v) - quá khứ wore: mặc" },
+            { word: 'tie', text: 'You must wear a ________ with your shirt.', vi: 'Bạn phải đeo một chiếc cà vạt với áo sơ mi.', wrong: ['garden', 'map', 'document'], context: "vì đây là phụ kiện thường được đeo ở cổ cùng với áo sơ mi ('shirt').", extra: "<strong>shirt</strong> (n): áo sơ mi, <strong>must</strong> (v): phải" },
+            { word: 'sweep', text: 'Please ________ the floor.', vi: 'Vui lòng quét nhà.', wrong: ['review', 'climb', 'install'], context: "vì hành động làm sạch sàn nhà ('the floor') dùng chổi được miêu tả bằng động từ này.", extra: "<strong>floor</strong> (n): sàn nhà, <strong>please</strong> (adv): vui lòng" },
+            { word: 'try on', text: 'Can I ________ this jacket?', vi: 'Tôi có thể thử chiếc áo khoác này không?', wrong: ['type', 'cook', 'pay for'], context: "vì 'this jacket' (chiếc áo khoác này) là trang phục cần mặc vào người kiểm tra trước khi mua.", extra: "<strong>jacket</strong> (n): áo khoác, <strong>can</strong> (v): có thể" },
+            { word: 'polish', text: 'He used a cloth to ________ his shoes.', vi: 'Anh ấy dùng một mảnh vải để đánh bóng giày của mình.', wrong: ['write', 'reach for', 'adjust'], context: "vì anh ấy dùng một mảnh vải ('a cloth') để làm sạch và sáng bề mặt đôi giày ('his shoes').", extra: "<strong>cloth</strong> (n): mảnh vải, <strong>use</strong> (v): sử dụng" },
+            { word: 'display', text: 'The store will ________ the new phones.', vi: 'Cửa hàng sẽ trưng bày những chiếc điện thoại mới.', wrong: ['sweep', 'lie down', 'listen to'], context: "vì cửa hàng ('the store') thường thực hiện hành động đưa các sản phẩm mới ('new phones') ra tủ kính để khách xem.", extra: "<strong>store</strong> (n): cửa hàng, <strong>phone</strong> (n): điện thoại" },
+            { word: 'item', text: 'This is the most expensive ________ in the shop.', vi: 'Đây là món đồ đắt nhất trong cửa hàng.', wrong: ['equipment', 'window', 'map'], context: "vì 'expensive' (đắt đỏ) dùng để miêu tả một món hàng hóa chung chung trong cửa hàng ('in the shop').", extra: "<strong>expensive</strong> (adj): đắt đỏ, <strong>most</strong> (adv): nhất" },
+            { word: 'review', text: 'Please ________ the document carefully.', vi: 'Vui lòng xem xét tài liệu một cách cẩn thận.', wrong: ['cook', 'climb', 'polish'], context: "vì tài liệu ('the document') cần được đọc và kiểm tra lại một cách cẩn thận ('carefully').", extra: "<strong>carefully</strong> (adv): một cách cẩn thận, <strong>document</strong> (n): tài liệu" },
+            { word: 'type', text: 'I can ________ very fast on the keyboard.', vi: 'Tôi có thể gõ phím rất nhanh trên bàn phím.', wrong: ['install', 'display', 'sweep'], context: "vì hành động thao tác nhanh ('very fast') trên bàn phím ('keyboard') là nhập liệu văn bản.", extra: "<strong>fast</strong> (adv): nhanh, <strong>keyboard</strong> (n): bàn phím" },
+            { word: 'sweater', text: "It's cold, wear a ________.", vi: 'Trời lạnh, hãy mặc một chiếc áo len chui đầu.', wrong: ['tile', 'glass', 'equipment'], context: "vì thời tiết đang lạnh ('cold'), cần mặc trang phục dày dặn để giữ ấm.", extra: "<strong>cold</strong> (adj): lạnh, <strong>wear</strong> (v): mặc" },
+            { word: 'a pair of', text: 'I bought ________ new shoes.', vi: 'Tôi đã mua một đôi giày mới.', wrong: ['adjust', 'install', 'review'], context: "vì 'shoes' (giày) là danh từ luôn đi theo cặp/đôi, cần cụm từ định lượng tương ứng.", extra: "<strong>buy</strong> (v) - quá khứ bought: mua, <strong>new</strong> (adj): mới" },
+            { word: 'shoes', text: 'Please take off your ________ before entering.', vi: 'Vui lòng cởi giày ra trước khi bước vào.', wrong: ['window', 'notebook', 'tie'], context: "vì đây là vật dụng thường được yêu cầu cởi bỏ ('take off') trước khi bước vào nhà người khác.", extra: "<strong>take off</strong> (phrs): cởi ra, <strong>enter</strong> (v): đi vào" },
+            { word: 'bench', text: 'We sat on a wooden ________ in the park.', vi: 'Chúng tôi đã ngồi trên một chiếc ghế dài bằng gỗ trong công viên.', wrong: ['garden', 'worker', 'student'], context: "vì 'wooden' (bằng gỗ) và 'in the park' (trong công viên) miêu tả một chỗ ngồi đặc trưng ở không gian công cộng.", extra: "<strong>wooden</strong> (adj): bằng gỗ, <strong>sit</strong> (v) - quá khứ sat: ngồi" },
+            { word: 'adjust', text: 'You need to ________ the mirror before driving.', vi: 'Bạn cần điều chỉnh gương trước khi lái xe.', wrong: ['cook', 'sweep', 'polish'], context: "vì chiếc gương ('the mirror') cần được chỉnh lại cho đúng tầm nhìn trước khi điều khiển xe.", extra: "<strong>mirror</strong> (n): gương, <strong>drive</strong> (v): lái xe" },
+            { word: 'glass', text: 'Could I have a ________ of water?', vi: 'Tôi có thể xin một ly thủy tinh nước được không?', wrong: ['tie', 'suit', 'map'], context: "vì nó là danh từ chỉ vật dụng dùng để chứa đựng đồ uống như nước ('water').", extra: "<strong>water</strong> (n): nước, <strong>could</strong> (v): có thể (dùng trong câu yêu cầu lịch sự)" },
+            { word: 'glasses', text: 'I need my ________ to read this book.', vi: 'Tôi cần kính mắt của mình để đọc cuốn sách này.', wrong: ['tile', 'apron', 'item'], context: "vì đây là vật dụng hỗ trợ thị lực đặt trên sống mũi để đọc sách ('read this book').", extra: "<strong>need</strong> (v): cần, <strong>read</strong> (v): đọc" },
+            { word: 'apron', text: 'The chef wore a clean white ________.', vi: 'Đầu bếp mặc một chiếc tạp dề trắng sạch sẽ.', wrong: ['bench', 'window', 'document'], context: "vì đầu bếp ('The chef') thường mặc trang phục bảo hộ này ở phía trước để tránh bẩn khi nấu ăn.", extra: "<strong>chef</strong> (n): đầu bếp, <strong>clean</strong> (adj): sạch sẽ" },
+            { word: 'homework', text: 'The student forgot to do his ________.', vi: 'Học sinh đã quên làm bài tập về nhà.', wrong: ['equipment', 'building', 'floor'], context: "vì đi với động từ 'do' (làm) và chủ ngữ là đối tượng học sinh ('The student').", extra: "<strong>forget</strong> (v) - quá khứ forgot: quên, <strong>do</strong> (v): làm" },
+            { word: 'cook', text: 'My mom will ________ dinner tonight.', vi: 'Mẹ tôi sẽ nấu ăn tối nay.', wrong: ['type', 'install', 'climb'], context: "vì đi với tân ngữ 'dinner' (bữa tối) tạo thành hành động chuẩn bị thức ăn.", extra: "<strong>mom</strong> (n): mẹ, <strong>dinner</strong> (n): bữa tối" },
+            { word: 'listen to', text: 'I love to ________ pop music.', vi: 'Tôi thích lắng nghe nhạc pop.', wrong: ['lie on', 'review', 'look out'], context: "vì đi với tân ngữ 'pop music' (nhạc pop) diễn tả hành động sử dụng thính giác để thưởng thức âm nhạc.", extra: "<strong>love</strong> (v): yêu thích, <strong>music</strong> (n): âm nhạc" },
+            { word: 'write', text: 'Please ________ your name here.', vi: 'Vui lòng viết tên của bạn vào đây.', wrong: ['try on', 'sweep', 'reach for'], context: "vì đi với tân ngữ 'your name' (tên của bạn) để chỉ hành động ghi lại bằng bút.", extra: "<strong>name</strong> (n): tên, <strong>here</strong> (adv): ở đây" },
+            { word: 'teacher', text: 'Our English ________ is very kind.', vi: 'Giáo viên tiếng Anh của chúng tôi rất tốt bụng.', wrong: ['garden', 'shelf', 'coat'], context: "vì 'English' (môn tiếng Anh) bổ nghĩa cho danh từ chỉ người làm nghề truyền đạt kiến thức.", extra: "<strong>kind</strong> (adj): tốt bụng, <strong>our</strong> (pron): của chúng tôi" },
+            { word: 'notebook', text: 'I wrote the lesson in my ________.', vi: 'Tôi đã viết bài học vào vở bài tập của mình.', wrong: ['glass', 'bench', 'tile'], context: "vì đây là tập giấy đóng cuốn dùng để ghi chép ('wrote') bài học ('the lesson').", extra: "<strong>write</strong> (v) - quá khứ wrote: viết, <strong>lesson</strong> (n): bài học" },
+            { word: 'worker', text: 'The construction ________ is building a wall.', vi: 'Người công nhân xây dựng đang xây một bức tường.', wrong: ['homework', 'document', 'lesson'], context: "vì từ 'construction' (xây dựng) bổ nghĩa cho người lao động chân tay trực tiếp tham gia xây tường ('building a wall').", extra: "<strong>construction</strong> (n): sự xây dựng, <strong>wall</strong> (n): bức tường" },
+            { word: 'student', text: 'The ________ is reading a book in the library.', vi: 'Học sinh đang đọc sách trong thư viện.', wrong: ['window', 'item', 'map'], context: "vì 'reading a book in the library' (đọc sách trong thư viện) là hoạt động điển hình của đối tượng đang đi học.", extra: "<strong>library</strong> (n): thư viện, <strong>read</strong> (v): đọc" },
+            { word: 'dress', text: 'She wore a beautiful red ________.', vi: 'Cô ấy đã mặc một chiếc đầm đỏ rất đẹp.', wrong: ['bench', 'floor', 'garden'], context: "vì 'beautiful red' (màu đỏ xinh đẹp) miêu tả một bộ váy liền thân của nữ giới.", extra: "<strong>beautiful</strong> (adj): xinh đẹp, <strong>red</strong> (adj): màu đỏ" },
+            { word: 'lesson', text: "Today's math ________ was very difficult.", vi: 'Bài học toán hôm nay rất khó.', wrong: ['suit', 'apron', 'worker'], context: "vì đi với 'math' (toán học) và tính từ 'difficult' (khó) chỉ một phiên giảng dạy hoặc học tập.", extra: "<strong>math</strong> (n): toán học, <strong>difficult</strong> (adj): khó" },
+            { word: 'window', text: "Can you open the ________, it's hot?", vi: 'Bạn có thể mở cửa sổ không, trời nóng quá?', wrong: ['teacher', 'equipment', 'notebook'], context: "vì trời đang nóng ('hot') nên cần mở lối lấy ánh sáng/thông gió trên tường để làm mát.", extra: "<strong>open</strong> (v): mở, <strong>hot</strong> (adj): nóng" },
+            { word: 'climb', text: 'The monkey can ________ the tree very quickly.', vi: 'Con khỉ có thể leo lên cây rất nhanh.', wrong: ['pay for', 'type', 'cook'], context: "vì đi với tân ngữ 'the tree' (cái cây) diễn tả hành động di chuyển lên cao của con khỉ ('The monkey').", extra: "<strong>monkey</strong> (n): con khỉ, <strong>quickly</strong> (adv): một cách nhanh chóng" },
+            { word: 'document', text: 'Please sign this ________ at the bottom.', vi: 'Vui lòng ký vào tài liệu này ở phía dưới.', wrong: ['sweater', 'tie', 'glass'], context: "vì đi với động từ 'sign' (ký tên) chỉ một loại giấy tờ, văn bản chứa thông tin quan trọng.", extra: "<strong>sign</strong> (v): ký tên, <strong>bottom</strong> (n): phần dưới cùng" },
+            { word: 'desk', text: 'I work at a big wooden ________.', vi: 'Tôi làm việc tại một chiếc bàn gỗ lớn.', wrong: ['lesson', 'garden', 'worker'], context: "vì 'big wooden' (bằng gỗ, lớn) miêu tả đồ nội thất là nơi ngồi làm việc ('work at').", extra: "<strong>work</strong> (v): làm việc, <strong>wooden</strong> (adj): bằng gỗ" },
+            { word: 'building', text: 'That tall ________ has 50 floors.', vi: 'Tòa nhà cao đó có 50 tầng.', wrong: ['homework', 'coat', 'item'], context: "vì có '50 floors' (50 tầng) và 'tall' (cao) dùng để miêu tả một công trình kiến trúc lớn.", extra: "<strong>tall</strong> (adj): cao, <strong>floor</strong> (n): tầng" },
+            { word: 'map', text: 'We used a ________ to find the location.', vi: 'Chúng tôi đã sử dụng một tấm bản đồ để tìm vị trí.', wrong: ['student', 'bench', 'tie'], context: "vì nó là bản vẽ không gian được sử dụng ('used') để tìm kiếm vị trí ('find the location').", extra: "<strong>use</strong> (v): sử dụng, <strong>location</strong> (n): vị trí" },
+            { word: 'equipment', text: 'The gym has a lot of modern ________.', vi: 'Phòng tập thể dục có rất nhiều thiết bị hiện đại.', wrong: ['floor', 'worker', 'dress'], context: "vì 'modern' (hiện đại) miêu tả các máy móc, dụng cụ dùng để tập luyện trong phòng tập thể dục ('The gym').", extra: "<strong>gym</strong> (n): phòng tập thể dục, <strong>modern</strong> (adj): hiện đại" },
+            { word: 'coat', text: 'It is snowing, put on your ________.', vi: 'Trời đang tuyết rơi, hãy mặc áo khoác vào.', wrong: ['document', 'glass', 'desk'], context: "vì trời đang có tuyết ('snowing') nên cần mặc loại trang phục dài và dày bên ngoài để giữ ấm.", extra: "<strong>snow</strong> (v): tuyết rơi, <strong>put on</strong> (phrs): mặc vào" },
+            { word: 'floor', text: 'Please sit on the ________.', vi: 'Vui lòng ngồi trên sàn nhà.', wrong: ['map', 'homework', 'lesson'], context: "vì đi với động từ 'sit on' (ngồi trên) chỉ một bề mặt phẳng dưới chân trong phòng.", extra: "<strong>sit</strong> (v): ngồi, <strong>on</strong> (prep): trên" },
+            { word: 'shelf', text: 'Put the books on the top ________.', vi: 'Hãy đặt những cuốn sách lên kệ trên cùng.', wrong: ['worker', 'garden', 'window'], context: "vì là đồ nội thất phẳng gắn vào tường dùng để đặt ('Put') sách lên phần cao nhất ('the top').", extra: "<strong>put</strong> (v): đặt/để, <strong>top</strong> (adj): trên cùng" },
+            { word: 'clothing shop', text: 'I bought this shirt at the ________.', vi: 'Tôi đã mua chiếc áo mi này ở cửa hàng quần áo.', wrong: ['notebook', 'equipment', 'desk'], context: "vì nó là địa điểm kinh doanh thương mại để mua ('bought') chiếc áo mi ('this shirt').", extra: "<strong>buy</strong> (v) - quá khứ bought: mua, <strong>shirt</strong> (n): áo sơ mi" },
+            { word: 'garden', text: 'There are many flowers in the ________.', vi: 'Có rất nhiều hoa trong vườn.', wrong: ['suit', 'glass', 'tie'], context: "vì nó là khu vực đất đai nơi thường trồng rất nhiều hoa ('many flowers').", extra: "<strong>many</strong> (adj): nhiều, <strong>flower</strong> (n): bông hoa" }
+        ];
+
+        // --- CƠ CHẾ LƯU TRỮ VÀ TẠO ĐỀ NGẪU NHIÊN ---
+        const STORAGE_KEY = 'lesson_8_randomized_v2'; 
+        
+        function loadSavedState() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    return JSON.parse(saved);
+                } catch (e) {}
+            }
+            return {
+                inputs: {},
+                radios: {},
+                isSubmitted: false,
+                isQuizGenerated: false
+            };
+        }
+
+        function saveCurrentState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(window.appState));
+        }
+
+        window.appState = loadSavedState();
+
+        // Kiểm tra xem có phải giáo viên đang mở link từ Email không (Nhận diện link có chứa ?data=...)
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlData = urlParams.get('data');
+        
+        if (urlData) {
+            try {
+                // Giải mã dữ liệu LZString siêu nén từ đường link
+                let decodedStr = LZString.decompressFromEncodedURIComponent(urlData);
+                
+                // Fallback (Phòng hờ nếu link cũ dùng thuật toán Base64 cũ - Bắt đầu bằng JTd - %7B)
+                if (!decodedStr && urlData.startsWith('JTd')) {
+                    decodedStr = decodeURIComponent(escape(atob(urlData)));
+                }
+
+                const decodedData = JSON.parse(decodedStr);
+
+                // PHỤC HỒI DỮ LIỆU ĐÃ BỊ LƯỢC BỎ: 
+                // Khi nộp bài ta đã lược bỏ dịch nghĩa tiếng Việt để đường link được ngắn gọn nhất. 
+                // Bây giờ ta lấy lại dịch nghĩa từ file gốc (RAW_TRAC_NGHIEM) bù đắp vào, để giáo viên vẫn thấy được đầy đủ văn bản.
+                if (decodedData.state && decodedData.state.shuffledTracNghiem) {
+                    decodedData.state.shuffledTracNghiem = decodedData.state.shuffledTracNghiem.map(q => {
+                        const original = RAW_TRAC_NGHIEM.find(r => r.word === q.correctOpt);
+                        if (original) {
+                            return { ...q, text: original.text, vi: original.vi, context: original.context, extra: original.extra };
+                        }
+                        return q;
+                    });
+                }
+
+                if (decodedData.vocab) {
+                    const tempVocabQuestions = VOCAB_LIST.map(item => ({ vi: item.vi + ' (' + item.type + ')', word: item.word.toUpperCase() }));
+                    decodedData.vocab = decodedData.vocab.map(v => {
+                        const original = tempVocabQuestions.find(r => r.word === v.word);
+                        return original ? { ...v, vi: original.vi } : v;
+                    });
+                }
+
+                window.appState = decodedData.state;
+                window.vocabResults = decodedData.vocab;
+                window.appState.isSubmitted = true;
+                window.isSubmitted = true;
+                vocabQuizState = 'finished';
+                
+                // Hiện huy hiệu GIÁO VIÊN CHẤM BÀI
+                document.addEventListener("DOMContentLoaded", () => {
+                    const badge = document.getElementById('teacher-badge');
+                    if (badge) badge.classList.remove('hidden');
+                });
+            } catch (e) {
+                console.error("Lỗi khi đọc dữ liệu bài làm từ link:", e);
+                alert("Đường link dữ liệu bị lỗi hoặc sao chép chưa đầy đủ.");
+            }
+        }
+
+        if (!window.appState.isQuizGenerated && !urlData) {
+            // 1. Trộn bài Trắc nghiệm
+            window.appState.shuffledTracNghiem = shuffleArray(RAW_TRAC_NGHIEM).map((item, index) => {
+                const ansIndex = Math.floor(Math.random() * 4); 
+                const opts = [...item.wrong];
+                opts.splice(ansIndex, 0, item.word); 
+                return {
+                    id: 'trac-nghiem-' + (index + 1), 
+                    title: 'Câu ' + (index + 1),
+                    text: item.text,
+                    options: opts.map((opt, i) => ({ val: ['A','B','C','D'][i], text: opt })),
+                    correctLetter: ['A','B','C','D'][ansIndex],
+                    correctOpt: item.word,
+                    vi: item.vi,
+                    context: item.context,
+                    extra: item.extra
+                };
+            });
+
+            // 2. Trộn bài Nối Cột
+            const shuffledVocab = shuffleArray([...VOCAB_LIST]);
+            const groups = [];
+            let gId = 1;
+            for (let i = 0; i < shuffledVocab.length; i += 4) {
+                const chunk = shuffledVocab.slice(i, i + 4);
+                const words = chunk.map((c, idx) => ({ 
+                    id: `match-g${gId}-${['A','B','C','D'][idx]}`, 
+                    label: ['A','B','C','D'][idx], 
+                    text: c.word, 
+                    vi: c.vi 
+                }));
+                const meanings = shuffleArray(chunk.map(c => c.vi)).map((vi, idx) => ({ 
+                    num: (idx + 1).toString(), 
+                    text: vi 
+                }));
+                groups.push({ id: `group${gId}`, words, meanings });
+                gId++;
+            }
+            window.appState.shuffledMatching = groups;
+
+            window.appState.isQuizGenerated = true;
+            saveCurrentState();
+        }
+
+        // --- KHỞI TẠO ĐÁP ÁN ĐÚNG TOÀN CẦU ---
+        window.ANSWERS = {
+            'trac-nghiem': {},
+            'noi-cot': {},
+            'doc-hieu': {
+                'doc-hieu-1': 'teacher', 'doc-hieu-2': 'building', 'doc-hieu-3': 'desk', 'doc-hieu-4': 'type',
+                'doc-hieu-5': 'lesson', 'doc-hieu-6': 'look out', 'doc-hieu-7': 'window', 'doc-hieu-8': 'garden',
+                'doc-hieu-9': 'worker', 'doc-hieu-10': 'install', 'doc-hieu-11': 'tile', 'doc-hieu-12': 'floor',
+                'doc-hieu-13': 'sweep', 'doc-hieu-14': 'climb', 'doc-hieu-15': 'student', 'doc-hieu-16': 'homework',
+                'doc-hieu-17': 'write', 'doc-hieu-18': 'notebook', 'doc-hieu-19': 'look at', 'doc-hieu-20': 'map',
+                'doc-hieu-21': 'listen to', 'doc-hieu-22': 'document', 'doc-hieu-23': 'review', 'doc-hieu-24': 'clothing shop',
+                'doc-hieu-25': 'suit', 'doc-hieu-26': 'tie', 'doc-hieu-27': 'reach for', 'doc-hieu-28': 'shelf',
+                'doc-hieu-29': 'display', 'doc-hieu-30': 'item', 'doc-hieu-31': 'try on', 'doc-hieu-32': 'sweater',
+                'doc-hieu-33': 'dress', 'doc-hieu-34': 'coat', 'doc-hieu-35': 'a pair of', 'doc-hieu-36': 'shoes',
+                'doc-hieu-37': 'polish', 'doc-hieu-38': 'pay for', 'doc-hieu-39': 'apron', 'doc-hieu-40': 'cook',
+                'doc-hieu-41': 'glass', 'doc-hieu-42': 'glasses', 'doc-hieu-43': 'adjust', 'doc-hieu-44': 'equipment',
+                'doc-hieu-45': 'bench', 'doc-hieu-46': 'lie down', 'doc-hieu-47': 'lie on'
+            }
+        };
+
+        window.appState.shuffledTracNghiem.forEach(q => { window.ANSWERS['trac-nghiem'][q.id] = q.correctLetter; });
+        window.appState.shuffledMatching.forEach(g => {
+            g.words.forEach(w => {
+                const meaningObj = g.meanings.find(m => m.text === w.vi);
+                window.ANSWERS['noi-cot'][w.id] = meaningObj.num;
+            });
+        });
+
+        window.isSubmitted = window.appState.isSubmitted || false;
+
+        document.addEventListener('input', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                if (e.target.type !== 'radio' && e.target.id && !e.target.id.startsWith('blank-')) {
+                    window.appState.inputs[e.target.id] = e.target.value;
+                    saveCurrentState();
+                }
+            }
+        });
+
+        document.addEventListener('change', (e) => {
+            if (e.target.tagName === 'SELECT' && e.target.id) {
+                window.appState.inputs[e.target.id] = e.target.value;
+                saveCurrentState();
+            } else if (e.target.type === 'radio' && e.target.name) {
+                window.appState.radios[e.target.name] = e.target.value;
+                saveCurrentState();
+                
+                // Tự động xóa khung màu cam ở đáp án cũ và thêm vào đáp án mới
+                if (!window.isSubmitted) {
+                    const radios = document.querySelectorAll(`input[name="${e.target.name}"]`);
+                    radios.forEach(radio => {
+                        const label = radio.closest('label');
+                        if (label) {
+                            if (radio.checked) {
+                                label.classList.remove('border-gray-200', 'bg-white');
+                                label.classList.add('border-[#ea580c]', 'ring-1', 'ring-[#ea580c]', 'bg-orange-50');
+                            } else {
+                                label.classList.remove('border-[#ea580c]', 'ring-1', 'ring-[#ea580c]', 'bg-orange-50');
+                                label.classList.add('border-gray-200', 'bg-white');
+                            }
+                        }
+                    });
+                }
+            }
+        });
+
+        function restoreState() {
+            if (window.appState.inputs['student-name']) {
+                const nameInput = document.getElementById('student-name');
+                if(nameInput) nameInput.value = window.appState.inputs['student-name'];
+            }
+            for (const [id, value] of Object.entries(window.appState.inputs)) {
+                const el = document.getElementById(id);
+                if (el) el.value = value;
+            }
+        }
+
+        function updateFooter() {
+            const btn = document.getElementById('submit-btn');
+            const nameInput = document.getElementById('student-name');
+            if (btn) {
+                if (window.isSubmitted) {
+                    btn.textContent = window.appState.scoreText || "ĐÃ NỘP BÀI";
+                    btn.className = "bg-green-600 text-white font-bold text-[15px] px-8 py-2.5 rounded-md shadow-md uppercase tracking-wide cursor-default";
+                    btn.disabled = true;
+                    if (nameInput) nameInput.disabled = true;
+                } else {
+                    btn.textContent = "NỘP TOÀN BỘ BÀI LÀM";
+                    btn.className = "bg-[#ea580c] hover:bg-[#c2410c] text-white font-bold text-[14px] px-8 py-2.5 rounded-md shadow-md transition-colors uppercase tracking-wide";
+                    btn.disabled = false;
+                    if (nameInput) nameInput.disabled = false;
+                }
+            }
+        }
+
+        window.submitAllWork = async function() {
+            if (window.isSubmitted) return;
+
+            // 1. KHOÁ NÚT BẤM VÀ HIỂN THỊ TRẠNG THÁI ĐANG XỬ LÝ NGAY LẬP TỨC
+            const btn = document.getElementById('submit-btn');
+            if (btn) {
+                btn.innerHTML = `<div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin inline-block align-middle mr-2"></div> ĐANG CHẤM VÀ GỬI MAIL...`;
+                btn.disabled = true;
+                btn.classList.add('opacity-90', 'cursor-not-allowed');
+            }
+
+            // Cảnh báo nếu học sinh cố tình đóng tab khi chưa gửi xong
+            window.onbeforeunload = function() {
+                return "Dữ liệu đang được gửi cho giáo viên, bạn có chắc muốn thoát?";
+            };
+
+            clearInterval(quizTimer); 
+            if (vocabQuizState !== 'finished') {
+                if (vocabQuizState === 'idle') {
+                    shuffledVocabQuestions = shuffleArray(VOCAB_QUESTIONS);
+                    currentQIndex = 0;
+                } else if (vocabQuizState === 'playing') {
+                    const q = shuffledVocabQuestions[currentQIndex];
+                    let isCurrentCorrect = true;
+                    let isEmpty = true;
+                    let userWord = '';
+                    
+                    q.word.split('').forEach((char, index) => {
+                        if (q.blanks.includes(index)) {
+                            const input = document.getElementById(`blank-${currentQIndex}-${index}`);
+                            const val = input ? input.value.toUpperCase() : '';
+                            if (val !== char.toUpperCase()) isCurrentCorrect = false;
+                            if (val !== '') isEmpty = false;
+                            userWord += val === '' ? '_' : val;
+                        } else {
+                            userWord += char;
+                        }
+                    });
+                    
+                    const status = isCurrentCorrect ? 'correct' : (isEmpty ? 'skipped' : 'wrong');
+                    window.vocabResults.push({ word: q.word, vi: q.vi, isCorrect: isCurrentCorrect, status: status, userWord: userWord });
+                    currentQIndex++; 
+                }
+
+                for (let i = currentQIndex; i < shuffledVocabQuestions.length; i++) {
+                    const q = shuffledVocabQuestions[i];
+                    let blankedWord = '';
+                    q.word.split('').forEach((char, index) => {
+                        blankedWord += q.blanks.includes(index) ? '_' : char;
+                    });
+                    window.vocabResults.push({ word: q.word, vi: q.vi, isCorrect: false, status: 'skipped', userWord: blankedWord });
+                }
+                
+                vocabQuizState = 'finished';
+            }
+
+            let totalQuestions = 0;
+            let correctCount = 0;
+            
+            totalQuestions += window.vocabResults.length; 
+            correctCount += window.vocabResults.filter(r => r.isCorrect).length;
+
+            for (const [q, a] of Object.entries(window.ANSWERS['trac-nghiem'])) {
+                totalQuestions++;
+                if (window.appState.radios[q] === a) correctCount++;
+            }
+            
+            for (const [q, a] of Object.entries(window.ANSWERS['noi-cot'])) {
+                totalQuestions++;
+                if (window.appState.inputs[q] === a) correctCount++;
+            }
+            
+            for (const [q, a] of Object.entries(window.ANSWERS['doc-hieu'])) {
+                totalQuestions++;
+                const userAns = (window.appState.inputs[q] || '').trim().toLowerCase();
+                if (userAns === a.toLowerCase()) correctCount++;
+            }
+            
+            const score10 = ((correctCount / totalQuestions) * 10).toFixed(1);
+            
+            // Định dạng text Điểm giống hệt hình 1 của bạn
+            window.appState.scoreText = `ĐIỂM: ${score10}/10 (${correctCount}/${totalQuestions})`;
+
+            // --- CHUẨN BỊ DỮ LIỆU ĐỂ GỬI ---
+            const studentNameInput = document.getElementById('student-name');
+            const studentName = studentNameInput ? studentNameInput.value.trim() : "";
+            const finalName = studentName || "Học viên chưa nhập tên";
+
+            // TỐI ƯU HÓA: Cắt bỏ các đoạn text giải thích dài không cần thiết để ép dung lượng link xuống siêu nhỏ
+            // Các đoạn text này sẽ được bộ giải mã phía trên lắp lại vào từ file gốc khi giáo viên xem bài.
+            const optimizedState = { ...window.appState };
+            optimizedState.shuffledTracNghiem = optimizedState.shuffledTracNghiem.map(q => ({
+                id: q.id, title: q.title, options: q.options, correctLetter: q.correctLetter, correctOpt: q.correctOpt
+            }));
+            
+            const optimizedVocab = window.vocabResults.map(v => ({
+                word: v.word, isCorrect: v.isCorrect, status: v.status, userWord: v.userWord
+            }));
+
+            const saveData = { state: optimizedState, vocab: optimizedVocab };
+
+            // NÉN DỮ LIỆU BẰNG LZSTRING (Giảm kích thước dữ liệu xuống 15%, fix triệt để lỗi URI Too Long)
+            const encodedData = LZString.compressToEncodedURIComponent(JSON.stringify(saveData));
+            
+            const currentUrl = window.location.href.split('?')[0].split('#')[0];
+            const reviewLink = `${currentUrl}?data=${encodedData}`;
+
+            if (currentUrl.startsWith('file:')) {
+                alert("LƯU Ý: Bạn đang chạy trực tiếp từ máy tính. Link sinh ra sẽ là dạng file:/// và không xem được trên máy khác. Hãy upload web lên mạng!");
+            }
+
+            // 2. GỌI API GỬI LÊN GOOGLE SCRIPT TRƯỚC KHI RENDER LẠI GIAO DIỆN
+            if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.startsWith("https://script.google.com")) {
+                try {
+                    await fetch(GOOGLE_SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 
+                            'Content-Type': 'text/plain;charset=utf-8' 
+                        },
+                        body: JSON.stringify({
+                            studentName: finalName,
+                            scoreText: window.appState.scoreText,
+                            reviewLink: reviewLink
+                        })
+                    });
+                    
+                    alert("✅ Đã nộp bài thành công! Thông báo đã được gửi đến email của giáo viên.");
+                } catch (e) {
+                    console.error("Lỗi:", e);
+                    alert("⚠️ Đã chấm điểm xong trên máy, nhưng có lỗi đường truyền khi gửi email.");
+                }
+            } else {
+                alert("⚠️ Bạn chưa cấu hình GOOGLE_SCRIPT_URL chuẩn xác.");
+            }
+
+            // 3. GỠ CẢNH BÁO ĐÓNG TAB, LƯU TRẠNG THÁI VÀ RENDER LẠI GIAO DIỆN ĐỂ HIỂN THỊ ĐÁP ÁN
+            window.onbeforeunload = null;
+            window.isSubmitted = true;
+            window.appState.isSubmitted = true;
+            saveCurrentState();
+            renderApp(); 
+            
+            // Cuộn lên đầu trang tự động để học sinh thấy kết quả
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        };
+
+        // --- CÁC TAB HIỂN THỊ CHÍNH ---
+        const VOCAB_QUESTIONS = VOCAB_LIST.map(item => {
+            const blanks = [];
+            const word = item.word.toUpperCase();
+            let blankCount = 0;
+            for (let i = 1; i < word.length; i += 2) {
+                if (word[i] !== ' ' && blankCount < 3) {
+                    blanks.push(i);
+                    blankCount++;
+                }
+            }
+            if (blanks.length === 0 && word.replace(/ /g, '').length > 0) {
+                blanks.push(word.search(/[A-Z]/));
+            }
+            return { vi: item.vi + ' (' + item.type + ')', word: word, blanks: blanks };
+        });
+
+        // --- GLOBAL STATE & DOM ELEMENTS ---
+        let activeTabId = 'vocabulary';
+        let splitRatio = 50;
+        const tabsContainer = document.getElementById('tabs-container');
+        const headerTitle = document.getElementById('header-title');
+        const headerSubtitle = document.getElementById('header-subtitle');
+        const leftPanel = document.getElementById('left-panel');
+        const rightPanel = document.getElementById('right-panel');
+        const resizer = document.getElementById('resizer');
+        const mainContainer = document.getElementById('main-container');
+
+        // UI HELPERS CHO TYPING TEST
+        let vocabQuizState = 'idle';
+        let currentQIndex = 0;
+        let timeLeft = 10;
+        let quizTimer = null;
+        window.isTransitioning = false; 
+        let shuffledVocabQuestions = [];
+        window.vocabResults = []; 
+
+        function startTimer() {
+            clearInterval(quizTimer);
+            quizTimer = setInterval(() => {
+                if (vocabQuizState === 'playing' && !window.isTransitioning) {
+                    timeLeft--;
+                    if (timeLeft <= 0) {
+                        window.checkWord(); 
+                    } else {
+                        updateTimerUI(); 
+                    }
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const timerText = document.getElementById('quiz-timer-text');
+            if (timerText) timerText.textContent = timeLeft + 's';
+        }
+
+        window.handleStartQuiz = function() {
+            if (window.isSubmitted) return; 
+            vocabQuizState = 'playing';
+            currentQIndex = 0;
+            timeLeft = 10;
+            window.isTransitioning = false;
+            window.vocabResults = []; 
+            shuffledVocabQuestions = shuffleArray(VOCAB_QUESTIONS);
+            startTimer();
+            renderApp();
+            window.focusFirstBlank();
+        };
+
+        window.handleAnswer = function() {
+            const nextIndex = currentQIndex + 1;
+            if (nextIndex === shuffledVocabQuestions.length) {
+                vocabQuizState = 'finished';
+                clearInterval(quizTimer);
+            } else {
+                currentQIndex = nextIndex;
+                timeLeft = 10;
+            }
+            renderApp();
+            if(vocabQuizState === 'playing') window.focusFirstBlank();
+        };
+
+        window.focusFirstBlank = function() {
+            setTimeout(() => {
+                if (vocabQuizState === 'playing') {
+                    const q = shuffledVocabQuestions[currentQIndex];
+                    if (q && q.blanks.length > 0) {
+                        const firstBlank = document.getElementById(`blank-${currentQIndex}-${q.blanks[0]}`);
+                        if (firstBlank) {
+                            firstBlank.focus();
+                            firstBlank.select();
+                        }
+                    }
+                }
+            }, 100);
+        };
+
+        window.checkWord = function() {
+            if (window.isTransitioning) return;
+            window.isTransitioning = true;
+            
+            const q = shuffledVocabQuestions[currentQIndex];
+            let isCorrect = true;
+            let isEmpty = true;
+            let userWord = '';
+            
+            q.word.split('').forEach((char, index) => {
+                if (q.blanks.includes(index)) {
+                    const input = document.getElementById(`blank-${currentQIndex}-${index}`);
+                    const val = input ? input.value.toUpperCase() : '';
+                    if (val !== char.toUpperCase()) isCorrect = false;
+                    if (val !== '') isEmpty = false;
+                    userWord += val === '' ? '_' : val; 
+                } else {
+                    userWord += char;
+                }
+            });
+
+            const status = isCorrect ? 'correct' : (isEmpty ? 'skipped' : 'wrong');
+
+            window.vocabResults.push({
+                word: q.word,
+                vi: q.vi,
+                isCorrect: isCorrect,
+                status: status,
+                userWord: userWord
+            });
+
+            const feedbackMsg = document.getElementById('feedback-msg');
+
+            if (isCorrect) {
+                if (feedbackMsg) {
+                    feedbackMsg.textContent = 'Chính xác! 🎉';
+                    feedbackMsg.className = 'h-6 mt-6 text-center font-bold text-[18px] text-green-600 animate-fade-in';
+                }
+                q.blanks.forEach(index => {
+                    const input = document.getElementById(`blank-${currentQIndex}-${index}`);
+                    if(input) {
+                        input.classList.remove('border-[#c7d2fe]', 'focus:border-[#5850ec]', 'text-[#312e81]');
+                        input.classList.add('border-green-500', 'text-green-700', 'bg-green-50');
+                    }
+                });
+            } else {
+                if (feedbackMsg) {
+                    feedbackMsg.textContent = 'Chưa đúng! ❌';
+                    feedbackMsg.className = 'h-6 mt-6 text-center font-bold text-[18px] text-red-600 animate-fade-in';
+                }
+                q.blanks.forEach(index => {
+                    const input = document.getElementById(`blank-${currentQIndex}-${index}`);
+                    if(input) {
+                        input.classList.remove('border-[#c7d2fe]', 'focus:border-[#5850ec]', 'text-[#312e81]');
+                        input.classList.add('border-red-500', 'text-red-700', 'bg-red-50');
+                    }
+                });
+            }
+
+            setTimeout(() => {
+                window.isTransitioning = false;
+                window.handleAnswer();
+            }, 1000);
+        };
+
+        window.handleInputFocus = function(e) {
+            e.target.select();
+        };
+
+        window.handleInput = function(e, index, blanks) {
+            e.target.value = e.target.value.toUpperCase();
+            if (e.target.value.length === 1) {
+                const currentIndexInBlanks = blanks.indexOf(index);
+                if (currentIndexInBlanks < blanks.length - 1) {
+                    const nextIndex = blanks[currentIndexInBlanks + 1];
+                    const nextInput = document.getElementById(`blank-${currentQIndex}-${nextIndex}`);
+                    if (nextInput) {
+                        nextInput.focus();
+                        nextInput.select();
+                    }
+                }
+            }
+        };
+
+        window.handleKeyDown = function(e, index, blanks) {
+            if (e.key === 'Backspace') {
+                if (e.target.value === '') {
+                    e.preventDefault();
+                    const currentIndexInBlanks = blanks.indexOf(index);
+                    if (currentIndexInBlanks > 0) {
+                        const prevIndex = blanks[currentIndexInBlanks - 1];
+                        const prevInput = document.getElementById(`blank-${currentQIndex}-${prevIndex}`);
+                        if (prevInput) {
+                            prevInput.focus();
+                            prevInput.select();
+                        }
+                    }
+                }
+            } else if (e.key === 'Enter') {
+                window.checkWord();
+            }
+        };
+
+        function getVocabRightContent() {
+            if (vocabQuizState === 'idle') {
+                return `
+                <div class="p-6 bg-white min-h-full flex flex-col">
+                    <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                        <div class="flex items-center text-slate-500 font-bold text-[14px] tracking-wide uppercase">
+                            <svg class="w-5 h-5 mr-2 text-[#5850ec]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            PHẦN LÀM BÀI
+                        </div>
+                    </div>
+                    <div class="flex-1 border border-orange-50 bg-[#fffbf4] rounded-[24px] p-8 shadow-sm flex flex-col items-center justify-center text-center mx-auto w-full max-w-2xl my-auto max-h-[400px]">
+                        <div class="w-[72px] h-[72px] bg-white rounded-full border border-orange-100 flex items-center justify-center mb-5 shadow-sm">
+                            <svg class="w-8 h-8 text-[#ed6205]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                        </div>
+                        <h2 class="text-[28px] font-bold text-[#111827] mb-3 tracking-tight">Kiểm tra phản xạ nhanh</h2>
+                        <p class="text-[16px] text-gray-500 mb-8">Trả lời nghĩa tiếng Anh của từ vựng trong vòng <strong class="text-[#ed6205]">10 giây</strong>.</p>
+                        ${window.isSubmitted 
+                            ? `<div class="text-red-500 font-bold">Bài làm đã kết thúc và được nộp.</div>` 
+                            : `<button onclick="handleStartQuiz()" class="bg-[#5850ec] text-white font-bold text-[16px] px-10 py-3 rounded-full shadow-md hover:bg-[#4f46e5] transition-colors">Bắt đầu ngay</button>`
+                        }
+                    </div>
+                </div>`;
+            } 
+            
+            if (vocabQuizState === 'playing') {
+                const q = shuffledVocabQuestions[currentQIndex];
+                let wordHtml = '';
+                for (let i = 0; i < q.word.length; i++) {
+                    const char = q.word[i];
+                    if (char === ' ') {
+                        wordHtml += `<div class="w-4 sm:w-6"></div>`;
+                    } else if (q.blanks.includes(i)) {
+                        wordHtml += `<input type="text" id="blank-${currentQIndex}-${i}" maxlength="1" 
+                            class="w-10 sm:w-12 h-14 bg-transparent border-b-[3px] border-[#c7d2fe] focus:border-[#5850ec] text-center text-[28px] sm:text-[36px] font-medium text-[#312e81] outline-none uppercase transition-colors pb-1 mx-0.5 sm:mx-1 rounded-t-md"
+                            onfocus="handleInputFocus(event)"
+                            oninput="handleInput(event, ${i}, [${q.blanks.join(',')}])"
+                            onkeydown="handleKeyDown(event, ${i}, [${q.blanks.join(',')}])"
+                            autocomplete="off" spellcheck="false"
+                        >`;
+                    } else {
+                        wordHtml += `<span class="text-[28px] sm:text-[36px] font-medium text-[#312e81] flex items-center justify-center w-10 sm:w-12 h-14 pb-1 mx-0.5 sm:mx-1 border-b-[3px] border-transparent">${char}</span>`;
+                    }
+                }
+
+                return `
+                <div class="p-6 bg-white min-h-full flex flex-col">
+                    <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                        <div class="flex items-center text-slate-500 font-bold text-[14px] tracking-wide uppercase">
+                            <svg class="w-5 h-5 mr-2 text-[#5850ec]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            PHẦN LÀM BÀI
+                        </div>
+                    </div>
+                    <div class="border border-gray-200 rounded-[32px] p-8 shadow-sm bg-white flex-1 flex flex-col max-h-[500px] my-auto">
+                        <div class="flex justify-between items-center mb-6 shrink-0">
+                            <h4 class="text-[19px] font-bold text-gray-900">Câu ${currentQIndex + 1} / ${shuffledVocabQuestions.length}</h4>
+                            <div class="flex items-center gap-2 border border-[#fbdabb] bg-[#fffbf8] px-4 py-1.5 rounded-full shadow-sm">
+                                <svg class="w-5 h-5 text-[#ed6205]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v4l2 2" />
+                                </svg>
+                                <span id="quiz-timer-text" class="font-bold text-[16px] text-[#ed6205]">${timeLeft}s</span>
+                            </div>
+                        </div>
+                        <div class="flex-1 flex flex-col items-center justify-center w-full">
+                            <h3 class="text-[15px] font-bold text-[#475569] uppercase tracking-[0.1em] mb-4 text-center">${q.vi}</h3>
+                            <div class="w-full max-w-2xl bg-[#f8f9ff] rounded-[24px] py-14 px-2 sm:px-8 flex flex-col justify-center items-center mb-8 overflow-hidden">
+                                <div class="flex justify-center items-center w-full px-2">
+                                    ${wordHtml}
+                                </div>
+                                <div id="feedback-msg" class="h-6 mt-6"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            if (vocabQuizState === 'finished') {
+                const correctVocabCount = window.vocabResults.filter(r => r.isCorrect).length;
+                const totalVocab = window.vocabResults.length;
+                
+                const resultsHtml = window.vocabResults.map((item, idx) => `
+                    <div class="p-4 rounded-xl border ${item.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} flex justify-between items-center shadow-sm">
+                        <div class="flex items-center gap-4 overflow-hidden">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${item.isCorrect ? 'bg-green-200 text-green-700' : 'bg-red-200 text-red-700'} shrink-0">${idx + 1}</span>
+                            <div class="text-left">
+                                <div class="font-bold text-[16px] ${item.isCorrect ? 'text-green-800' : 'text-red-800'} uppercase tracking-wide">${item.word}</div>
+                                <div class="text-[14px] text-gray-600 mt-0.5">${item.vi}</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end shrink-0">
+                            <span class="font-bold text-[20px] ml-2 ${item.isCorrect ? 'text-green-600' : 'text-red-600'}">${item.isCorrect ? '✓' : '✗'}</span>
+                            ${item.status === 'skipped' ? '<span class="text-[12px] text-red-500 font-medium mt-1">Chưa làm</span>' : ''}
+                            ${item.status === 'wrong' ? `<span class="text-[12px] text-red-500 font-medium mt-1 tracking-wide">Sai: <span class="font-semibold line-through opacity-80">${escapeHtml(item.userWord)}</span></span>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+                return `
+                <div class="p-6 bg-white min-h-full flex flex-col">
+                    <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                        <div class="flex items-center text-slate-500 font-bold text-[14px] tracking-wide uppercase">
+                            <svg class="w-5 h-5 mr-2 text-[#5850ec]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            KẾT QUẢ BÀI TẬP ĐIỀN TỪ
+                        </div>
+                    </div>
+                    <div class="flex-1 border border-gray-100 bg-gray-50 rounded-[24px] p-6 shadow-sm flex flex-col items-center text-center mx-auto w-full max-w-2xl">
+                        <div class="w-[64px] h-[64px] bg-white rounded-full flex items-center justify-center mb-3 shadow-sm text-[#5850ec]">
+                            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <h2 class="text-[24px] font-bold text-gray-800 mb-2 tracking-tight">Hoàn thành bài kiểm tra!</h2>
+                        <p class="text-[15px] text-gray-600 mb-4">Bạn đã trả lời đúng <strong class="text-green-600 text-[18px]">${correctVocabCount}/${totalVocab}</strong> câu hỏi phản xạ từ vựng.</p>
+                        
+                        <div class="w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-200 flex-1 overflow-hidden flex flex-col min-h-[300px]">
+                            <div class="overflow-y-auto conv-scrollbar pr-3 h-full flex-1 w-full text-left">
+                                <div class="flex flex-col gap-3 w-full pb-4">
+                                    ${resultsHtml}
+                                </div>
+                            </div>
+                        </div>
+
+                        ${!window.isSubmitted ? `
+                        <button onclick="handleStartQuiz()" class="mt-6 bg-[#5850ec] text-white font-bold text-[15px] px-8 py-2.5 rounded-full shadow-md hover:bg-[#4f46e5] transition-colors shrink-0">
+                            Làm lại từ đầu
+                        </button>
+                        ` : ''}
+                    </div>
+                </div>`;
+            }
+        }
+
+        const TABS_DATA = [
+            {
+                id: 'vocabulary', label: 'Từ vựng', title: 'VOCABULARY LIST', subtitle: 'VOCABULARY PREPARATION',
+                leftContentFn: () => {
+                    const listHtml = VOCAB_LIST.map(item => `
+                    <div class="border border-[#5850ec] rounded-[24px] p-5 sm:p-6 bg-white relative shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex items-baseline flex-wrap gap-x-3 gap-y-1 pr-14">
+                                <span class="text-[22px] sm:text-[24px] font-bold text-[#312e81]">${item.word}</span>
+                                <span class="text-[#8492a6] text-[16px] sm:text-[18px] font-normal">${item.phonetic}</span>
+                                <span class="font-bold text-[16px] sm:text-[18px] text-[#ed6205]">(${item.type})</span>
+                            </div>
+                            <button onclick="playAudio('${item.word.replace(/'/g, "\\'")}')" class="absolute right-4 sm:right-6 top-4 sm:top-5 w-10 h-10 bg-[#f4f3ff] rounded-full flex items-center justify-center text-[#5850ec] hover:bg-[#ebe9fe] transition-colors shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
+                                  <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 001.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06zM18.584 5.106a.75.75 0 011.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 11-1.06-1.06 8.25 8.25 0 000-11.668.75.75 0 010-1.06z" />
+                                  <path d="M15.932 7.757a.75.75 0 011.061 0 6 6 0 010 8.486.75.75 0 01-1.06-1.061 4.5 4.5 0 000-6.364.75.75 0 010-1.06z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="mb-4 text-[17px] sm:text-[18px] font-bold text-gray-900">
+                            : ${item.vi}
+                        </div>
+                        <div class="flex">
+                            <div class="w-[3px] bg-[#ebd173] mr-3 sm:mr-4 shrink-0 rounded-full"></div>
+                            <div class="text-[#4a5568] text-[16px] sm:text-[17px]">
+                                <span class="font-bold text-[#ed6205] mr-2">Ví dụ:</span>
+                                ${item.example}
+                            </div>
+                        </div>
+                    </div>
+                    `).join('');
+
+                    return `
+                    <div class="p-4 sm:p-6 bg-white min-h-full">
+                        <div class="mb-6 border-b border-gray-200 pb-3 sticky top-0 bg-white z-10 pt-2 shrink-0">
+                            <div class="flex items-center text-[#c2410c] font-bold text-[15px] tracking-wide uppercase border-l-4 border-[#c2410c] pl-3">
+                                TỪ VỰNG TRỌNG TÂM (${VOCAB_LIST.length} TỪ)
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            ${listHtml}
+                        </div>
+                    </div>`;
+                },
+                rightContentFn: getVocabRightContent
+            },
+            {
+                id: 'trac-nghiem', label: 'Trắc nghiệm', title: 'MULTIPLE CHOICE', subtitle: 'PRACTICE EXERCISES',
+                leftContent: `
+                <div class="p-6 bg-white min-h-full">
+                    <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                        <div class="flex items-center text-[#c2410c] font-bold text-[15px] tracking-wide uppercase border-l-4 border-[#c2410c] pl-3">
+                            HƯỚNG DẪN BÀI TRẮC NGHIỆM
+                        </div>
+                    </div>
+                    <div class="border border-orange-100 bg-[#fffbf4] rounded-[24px] p-6 shadow-sm">
+                        <h3 class="text-[18px] font-bold text-gray-900 mb-2">Bài tập Trắc nghiệm (Multiple Choice).</h3>
+                        <p class="text-[#4a5568] text-[16px] leading-relaxed mb-4">
+                            Chọn đáp án có nghĩa phù hợp nhất để điền vào chỗ trống. <em class="text-gray-500">(Lưu ý: Các đáp án trong cùng một câu đều có chung từ loại).</em>
+                        </p>
+                        <ul class="space-y-4 text-[#4a5568] text-[16px] leading-relaxed">
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Đọc kỹ câu hỏi ở <strong>Phần làm bài</strong> cột bên phải.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Nhấn chọn 1 đáp án chính xác nhất trong số các lựa chọn (A, B, C, D).</span>
+                            </li>
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Hệ thống tự động lưu các đáp án bạn chọn. Bạn có thể thay đổi tùy ý trước khi bấm <strong>Nộp toàn bộ bài làm</strong>.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>`,
+                rightContentFn: () => {
+                    const tracNghiemData = window.appState.shuffledTracNghiem;
+                    const explanations = {};
+
+                    // Hàm phụ trợ tra cứu từ loại và nghĩa tiếng việt của một từ tiếng Anh trong VOCAB_LIST
+                    const getWordDetail = (wordText) => {
+                        const found = VOCAB_LIST.find(v => v.word.toLowerCase() === wordText.toLowerCase());
+                        return found ? `(${found.type}: ${found.vi.toLowerCase()})` : '';
+                    };
+
+                    tracNghiemData.forEach(d => {
+                        const correctOptStr = d.options.find(o => o.val === d.correctLetter).text;
+                        const correctDetail = getWordDetail(correctOptStr);
+
+                        const wrongOptsHtml = d.options
+                            .filter(o => o.val !== d.correctLetter)
+                            .map(o => `<strong>${o.val}. ${o.text}</strong> ${getWordDetail(o.text)}`)
+                            .join(', ');
+
+                        explanations[d.id] = {
+                            wrongHtml: `Không chọn ${wrongOptsHtml} vì không hợp nghĩa.`,
+                            correctHtml: `Chọn <strong>${d.correctLetter}. ${correctOptStr}</strong> ${correctDetail} ${d.context}`,
+                            final: `Chọn đáp án ${d.correctLetter}. ${correctOptStr}`,
+                            translation: d.vi,
+                            extraVocab: d.extra
+                        };
+                    });
+
+                    const qHtml = tracNghiemData.map(q => {
+                        let optsHtml = q.options.map(opt => {
+                            const isChecked = window.appState.radios[q.id] === opt.val;
+                            const isCorrectOpt = window.ANSWERS['trac-nghiem'][q.id] === opt.val;
+                            
+                            let bgClass = 'bg-white';
+                            let borderClass = 'border-gray-200';
+                            let textClass = 'text-[#374151]';
+                            let strongClass = 'text-[#1f2937]';
+                            let iconHtml = '';
+                            let extraClass = '';
+                            
+                            if (window.isSubmitted) {
+                                const isSkipped = !window.appState.radios[q.id];
+                                if (isCorrectOpt) {
+                                    if (isSkipped) {
+                                        bgClass = 'bg-red-50';
+                                        borderClass = 'border-red-500 ring-1 ring-red-500';
+                                        textClass = 'text-red-800 font-bold';
+                                        strongClass = 'text-red-800';
+                                        iconHtml = '<span class="ml-auto text-red-600 font-bold">✓</span>';
+                                    } else {
+                                        bgClass = 'bg-green-50';
+                                        borderClass = 'border-green-500 ring-1 ring-green-500';
+                                        textClass = 'text-green-800 font-bold';
+                                        strongClass = 'text-green-800';
+                                        iconHtml = '<span class="ml-auto text-green-600 font-bold">✓</span>';
+                                    }
+                                } else if (isChecked && !isCorrectOpt) {
+                                    bgClass = 'bg-red-50';
+                                    borderClass = 'border-red-500 ring-1 ring-red-500';
+                                    textClass = 'text-red-800 font-bold line-through';
+                                    strongClass = 'text-red-800 line-through';
+                                    iconHtml = '<span class="ml-auto text-red-600 font-bold">✗</span>';
+                                } else {
+                                    extraClass = 'opacity-50 cursor-default';
+                                }
+                            } else {
+                                if (isChecked) {
+                                    borderClass = 'border-[#ea580c] ring-1 ring-[#ea580c]';
+                                    bgClass = 'bg-orange-50';
+                                }
+                                extraClass = 'cursor-pointer hover:bg-orange-50 hover:border-orange-200';
+                            }
+
+                            return `
+                            <label class="flex items-center p-3.5 border ${borderClass} rounded-2xl transition-colors ${bgClass} ${extraClass}">
+                                <input type="radio" name="${q.id}" value="${opt.val}" ${isChecked ? 'checked' : ''} ${window.isSubmitted ? 'disabled' : ''} class="w-5 h-5 accent-[#ea580c] cursor-pointer">
+                                <span class="ml-3 text-[17px] ${textClass}"><strong class="mr-2 ${strongClass}"> ${opt.val}.</strong>${opt.text}</span>
+                                ${iconHtml}
+                            </label>
+                            `;
+                        }).join('');
+
+                        let expHtml = '';
+                        if (window.isSubmitted) {
+                            const userSelected = window.appState.radios[q.id];
+                            const expData = explanations[q.id];
+                            
+                            let statusMsg = '';
+                            let expBgClass = 'bg-[#f0f7ff]';
+                            let expBorderClass = 'border-[#bae6fd]';
+                            let iconColorClass = 'text-[#1e3a8a]';
+
+                            if (!userSelected) {
+                                statusMsg = `<div class="text-[#e11d48] font-bold mb-4 text-[15px] flex items-center">✗ Bạn chưa làm câu này. (Tính là sai)</div>`;
+                                expBgClass = 'bg-red-50';
+                                expBorderClass = 'border-red-200';
+                                iconColorClass = 'text-[#991b1b]';
+                            }
+
+                            expHtml = `
+                            <div class="mt-5 p-5 rounded-xl ${expBgClass} border ${expBorderClass}">
+                                ${statusMsg}
+                                <div class="font-bold text-[16px] mb-3 ${iconColorClass} flex items-center">
+                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                    Giải thích chi tiết:
+                                </div>
+                                <ul class="list-disc pl-5 space-y-3 text-[15px] text-[#334155] leading-relaxed mb-5">
+                                    <li>${expData.wrongHtml}</li>
+                                    <li>${expData.correctHtml}</li>
+                                </ul>
+                                <div class="font-bold text-[#15803d] text-[16px] flex items-center mb-4">
+                                    <span class="mr-2 text-[20px]">⇒</span> ${expData.final}
+                                </div>
+                                <div class="border-t border-[#bae6fd] pt-4 mt-2">
+                                    <div class="text-[15px] text-[#1e3a8a] font-semibold mb-2">
+                                        Dịch nghĩa câu: <span class="font-normal italic text-[#334155]">"${expData.translation}"</span>
+                                    </div>
+                                    ${expData.extraVocab ? `
+                                    <div class="text-[15px] text-[#ea580c] font-semibold mt-3 mb-1">
+                                        Từ vựng trong câu:
+                                    </div>
+                                    <div class="text-[15px] text-[#334155]">
+                                        ${expData.extraVocab}
+                                    </div>
+                                    ` : ''}
+                                </div>
+                            </div>`;
+                        }
+
+                        return `
+                        <div class="bg-white border border-gray-200 rounded-[24px] p-6 shadow-sm">
+                            <h4 class="text-[17px] font-bold text-[#c2410c] mb-3 uppercase">${q.title}</h4>
+                            <p class="text-[18px] text-[#1f2937] mb-5 font-medium">${q.text}</p>
+                            <div class="space-y-3">
+                                ${optsHtml}
+                            </div>
+                            ${expHtml}
+                        </div>`;
+                    }).join('');
+
+                    return `
+                    <div class="p-6 bg-gray-50 min-h-full">
+                        <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                            <div class="flex items-center text-[#5850ec] font-bold text-[15px] tracking-wide uppercase">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
+                                PHẦN LÀM BÀI (${tracNghiemData.length} CÂU NGẪU NHIÊN)
+                            </div>
+                        </div>
+                        <div class="space-y-6">
+                            ${qHtml}
+                        </div>
+                    </div>`;
+                }
+            },
+            {
+                id: 'noi-cot', label: 'Nối cột', title: 'MATCHING EXERCISE', subtitle: 'CONNECT THE PAIRS',
+                leftContent: `
+                <div class="p-6 bg-white min-h-full">
+                    <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                        <div class="flex items-center text-[#c2410c] font-bold text-[15px] tracking-wide uppercase border-l-4 border-[#c2410c] pl-3">
+                            HƯỚNG DẪN BÀI NỐI CỘT
+                        </div>
+                    </div>
+                    <div class="border border-orange-100 bg-[#fffbf4] rounded-[24px] p-6 shadow-sm">
+                        <h3 class="text-[18px] font-bold text-gray-900 mb-4">Bài tập Nối cột (Matching).</h3>
+                        <ul class="space-y-4 text-[#4a5568] text-[16px] leading-relaxed">
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Xem danh sách từ tiếng Anh ở cột trái và danh sách nghĩa tiếng Việt ở cột phải.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Nhấn vào ô mũi tên (dropdown) bên cạnh mỗi từ tiếng Anh để chọn số thứ tự nghĩa tiếng Việt tương ứng.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>`,
+                rightContentFn: () => {
+                    const renderSelect = (id, maxOptions) => {
+                        const val = escapeHtml(window.appState.inputs[id]);
+                        const correctVal = window.ANSWERS['noi-cot'][id];
+                        let feedbackHtml = '';
+                        let selectClass = 'ml-2 border rounded-md p-1 outline-none ';
+                        
+                        if (window.isSubmitted) {
+                            if (val === correctVal) {
+                                selectClass += 'border-green-500 bg-green-50 text-green-700 font-bold ring-1 ring-green-500';
+                                feedbackHtml = '<span class="ml-2 text-green-600 text-[15px] font-bold">✓</span>';
+                            } else {
+                                selectClass += 'border-red-500 bg-red-50 text-red-700 font-bold ring-1 ring-red-500';
+                                feedbackHtml = `<span class="ml-2 text-red-600 text-[15px] font-bold whitespace-nowrap">✗ (Đúng: ${correctVal})</span>`;
+                            }
+                        } else {
+                            selectClass += 'border-gray-300 focus:ring-[#ed6205] focus:border-[#ed6205] bg-white';
+                        }
+
+                        let optionsHtml = `<option value="">--</option>`;
+                        for(let i = 1; i <= maxOptions; i++) {
+                            optionsHtml += `<option value="${i}">${i}</option>`;
+                        }
+
+                        if (val) {
+                            optionsHtml = optionsHtml.replace(`value="${val}"`, `value="${val}" selected`);
+                        }
+
+                        return `<select id="${id}" class="${selectClass}" ${window.isSubmitted ? 'disabled' : ''}>${optionsHtml}</select>${feedbackHtml}`;
+                    };
+
+                    const groupsHtml = window.appState.shuffledMatching.map((group, index) => {
+                        const wordsHtml = group.words.map(w => `
+                            <div class="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-gray-50 flex-wrap">
+                                <span class="font-bold text-gray-800">${w.label}. ${w.text}</span>
+                                <div class="flex items-center ml-auto">${renderSelect(w.id, group.meanings.length)}</div>
+                            </div>
+                        `).join('');
+
+                        const meaningsHtml = group.meanings.map(m => `
+                            <div class="p-3 border border-gray-200 rounded-xl bg-white text-gray-700 flex items-center shadow-sm">
+                                <span class="w-6 h-6 rounded-full bg-[#fbdabb] text-[#ed6205] flex items-center justify-center text-sm font-bold mr-3 shrink-0">${m.num}</span> ${m.text}
+                            </div>
+                        `).join('');
+
+                        return `
+                            <div class="mb-6 last:mb-0 bg-white border border-gray-200 rounded-[24px] p-6 shadow-sm">
+                                <div class="text-[#c2410c] font-bold text-[17px] uppercase mb-4 border-b border-gray-100 pb-3 flex items-center">
+                                    <svg class="w-5 h-5 mr-2 text-[#ea580c]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                                    NHÓM ${index + 1}
+                                </div>
+                                <div class="grid grid-cols-2 gap-8 relative mt-2">
+                                    <!-- Đường kẻ giữa -->
+                                    <div class="absolute inset-y-0 left-1/2 w-[1px] bg-gray-200 -ml-[0.5px]"></div>
+                                    
+                                    <!-- Cột Trái -->
+                                    <div class="space-y-4 pr-4">
+                                        <div class="text-[#ed6205] font-bold text-[15px] uppercase mb-3 pl-1">Từ vựng</div>
+                                        ${wordsHtml}
+                                    </div>
+                                    
+                                    <!-- Cột Phải -->
+                                    <div class="space-y-4 pl-4">
+                                        <div class="text-[#ed6205] font-bold text-[15px] uppercase mb-3 pl-1">Ý nghĩa</div>
+                                        ${meaningsHtml}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    return `
+                    <div class="p-6 bg-gray-50 min-h-full">
+                        <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                            <div class="flex items-center text-[#5850ec] font-bold text-[15px] tracking-wide uppercase">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
+                                PHẦN LÀM BÀI (XẾP NHÓM NGẪU NHIÊN)
+                            </div>
+                        </div>
+                        <div class="space-y-6">
+                            ${groupsHtml}
+                        </div>
+                    </div>`;
+                }
+            },
+            {
+                id: 'doan-van', label: 'Đoạn văn', title: 'READING COMPREHENSION', subtitle: 'PARAGRAPH ANALYSIS',
+                leftContent: `
+                <div class="p-6 bg-white min-h-full">
+                    <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                        <div class="flex items-center text-[#c2410c] font-bold text-[15px] tracking-wide uppercase border-l-4 border-[#c2410c] pl-3">
+                            HƯỚNG DẪN BÀI ĐỌC HIỂU
+                        </div>
+                    </div>
+                    <div class="border border-orange-100 bg-[#fffbf4] rounded-[24px] p-6 shadow-sm">
+                        <h3 class="text-[18px] font-bold text-gray-900 mb-4">Bài tập Đọc hiểu (Reading).</h3>
+                        <ul class="space-y-4 text-[#4a5568] text-[16px] leading-relaxed">
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Đọc kỹ nội dung đoạn văn được cung cấp ở bên phải.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <div class="w-1.5 h-1.5 rounded-full bg-gray-400 mt-2.5 mr-3 shrink-0"></div>
+                                <span>Dựa vào thông tin trong bài, gõ câu trả lời (bằng tiếng Anh) vào các ô trống trong đoạn văn.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>`,
+                rightContentFn: () => {
+                    const renderInput = (id, width) => {
+                        const val = escapeHtml(window.appState.inputs[id]);
+                        const correctVal = window.ANSWERS['doc-hieu'][id];
+                        let inputClass = `w-[${width}px] h-[36px] border-b-[3px] outline-none text-center px-2 font-medium align-middle inline-block mx-1 transition-colors `;
+                        let feedbackHtml = '';
+
+                        if (window.isSubmitted) {
+                            if (val.trim().toLowerCase() === correctVal.toLowerCase()) {
+                                inputClass += 'bg-green-50 border-green-500 text-green-700 font-bold';
+                            } else {
+                                inputClass += 'bg-red-50 border-red-500 text-red-700 line-through';
+                                feedbackHtml = `<span class="text-green-600 font-bold text-[15px] mx-1 border-b-[3px] border-green-500 px-2 leading-[36px] inline-block align-middle">${correctVal}</span>`;
+                            }
+                        } else {
+                            inputClass += 'bg-[#eef2ff] border-[#c7d2fe] focus:border-[#5850ec] text-[#312e81]';
+                        }
+
+                        return `<input type="text" id="${id}" value="${val}" class="${inputClass}" ${window.isSubmitted ? 'readonly' : ''}>${feedbackHtml}`;
+                    };
+
+                    return `
+                    <div class="p-6 bg-gray-50 min-h-full">
+                        <div class="mb-6 border-b border-gray-200 pb-3 shrink-0">
+                            <div class="flex items-center text-[#5850ec] font-bold text-[15px] tracking-wide uppercase">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
+                                PHẦN LÀM BÀI (47 TỪ)
+                            </div>
+                        </div>
+                        <div class="bg-white border border-gray-200 rounded-[24px] p-8 shadow-sm">
+                            <p class="text-[18px] text-gray-700 leading-[3.8rem] text-justify">
+                                Every morning, as a ${renderInput('doc-hieu-1', 90)} (giáo viên), I walk into the tall ${renderInput('doc-hieu-2', 100)} (tòa nhà) and go to my classroom. I sit at my ${renderInput('doc-hieu-3', 70)} (bàn) and ${renderInput('doc-hieu-4', 90)} (gõ phím) on my computer to prepare the ${renderInput('doc-hieu-5', 90)} (bài học). Sometimes, I ${renderInput('doc-hieu-6', 110)} (nhìn ra ngoài) the ${renderInput('doc-hieu-7', 90)} (cửa sổ) to see the beautiful ${renderInput('doc-hieu-8', 90)} (vườn) outside. Today, a ${renderInput('doc-hieu-9', 90)} (người làm việc, công nhân) is here to ${renderInput('doc-hieu-10', 90)} (lắp đặt) new ${renderInput('doc-hieu-11', 70)} (gạch) on the ${renderInput('doc-hieu-12', 90)} (sàn nhà). He has to ${renderInput('doc-hieu-13', 90)} (quét nhà) the dust first and ${renderInput('doc-hieu-14', 90)} (leo lên) a ladder to fix the lights.<br><br>
+    
+                                Meanwhile, a ${renderInput('doc-hieu-15', 90)} (học sinh, sinh viên) comes in to hand in their ${renderInput('doc-hieu-16', 120)} (bài tập về nhà). They ${renderInput('doc-hieu-17', 70)} (viết) neatly in a small ${renderInput('doc-hieu-18', 110)} (vở bài tập). I tell them to ${renderInput('doc-hieu-19', 90)} (nhìn vào) the ${renderInput('doc-hieu-20', 80)} (bản đồ) on the wall and ${renderInput('doc-hieu-21', 100)} (lắng nghe) my instructions carefully. I give them a ${renderInput('doc-hieu-22', 100)} (tài liệu) to ${renderInput('doc-hieu-23', 120)} (xem xét và đánh giá).<br><br>
+                                
+                                During the break, I go to a ${renderInput('doc-hieu-24', 140)} (cửa hàng quần áo) nearby. I want to buy a ${renderInput('doc-hieu-25', 110)} (bộ đồ vest) and a matching ${renderInput('doc-hieu-26', 80)} (cà vạt) for a formal event. I ${renderInput('doc-hieu-27', 100)} (với tới) a nice shirt on the top ${renderInput('doc-hieu-28', 70)} (kệ). The shop assistant helps to ${renderInput('doc-hieu-29', 100)} (trưng bày) every new ${renderInput('doc-hieu-30', 80)} (món đồ). I ${renderInput('doc-hieu-31', 70)} (thử) a warm ${renderInput('doc-hieu-32', 120)} (áo len chui đầu), a beautiful ${renderInput('doc-hieu-33', 70)} (đầm), and a heavy ${renderInput('doc-hieu-34', 90)} (áo khoác). I also need ${renderInput('doc-hieu-35', 90)} (một đôi) comfortable ${renderInput('doc-hieu-36', 70)} (giày). The assistant will ${renderInput('doc-hieu-37', 100)} (đánh bóng) them for me. After choosing, I go to the counter to ${renderInput('doc-hieu-38', 130)} (chi trả, thanh toán) everything.<br><br>
+                                
+                                When I go home, I wear my ${renderInput('doc-hieu-39', 80)} (tạp dề) to ${renderInput('doc-hieu-40', 80)} (nấu ăn) dinner. I pour water into a ${renderInput('doc-hieu-41', 110)} (ly thủy tinh). I take off my ${renderInput('doc-hieu-42', 90)} (kính mắt) because I am tired. I need to ${renderInput('doc-hieu-43', 100)} (điều chỉnh) the air conditioner ${renderInput('doc-hieu-44', 90)} (thiết bị). Finally, I sit on a wooden ${renderInput('doc-hieu-45', 90)} (ghế dài), ${renderInput('doc-hieu-46', 110)} (nằm xuống) for a bit, but try not to ${renderInput('doc-hieu-47', 100)} (nằm trên) the cold floor. It was a long day!
+                            </p>
+                        </div>
+                    </div>`;
+                }
+            }
+        ];
+
+        function renderApp() {
+            tabsContainer.innerHTML = TABS_DATA.map(tab => {
+                const isActive = tab.id === activeTabId;
+                const baseClass = "whitespace-nowrap px-6 py-2.5 rounded-full text-[17px] font-semibold transition-all duration-200 cursor-pointer";
+                const activeClass = isActive 
+                    ? "bg-[#5850ec] text-white shadow-md" 
+                    : "bg-white text-[#5850ec] border border-gray-200 hover:border-[#5850ec] hover:bg-purple-50";
+                
+                return `<button onclick="switchTab('${tab.id}')" class="${baseClass} ${activeClass}">${tab.label}</button>`;
+            }).join('');
+
+            const activeTabData = TABS_DATA.find(tab => tab.id === activeTabId);
+
+            headerTitle.textContent = activeTabData.title;
+            headerSubtitle.textContent = activeTabData.subtitle;
+
+            leftPanel.innerHTML = activeTabData.leftContentFn ? activeTabData.leftContentFn() : activeTabData.leftContent;
+            rightPanel.innerHTML = activeTabData.rightContentFn ? activeTabData.rightContentFn() : activeTabData.rightContent;
+
+            leftPanel.style.width = `${splitRatio}%`;
+            rightPanel.style.width = `${100 - splitRatio}%`;
+
+            setTimeout(() => {
+                restoreState();
+                updateFooter();
+            }, 0);
+        }
+
+        window.switchTab = function(id) {
+            activeTabId = id;
+            renderApp();
+        };
+
+        // --- DRAG AND DROP (RESIZER) LOGIC ---
+        let isDragging = false;
+
+        function updateRatio(clientX) {
+            const containerRect = mainContainer.getBoundingClientRect();
+            let newRatio = ((clientX - containerRect.left) / containerRect.width) * 100;
+            if (newRatio < 20) newRatio = 20;
+            if (newRatio > 80) newRatio = 80;
+            splitRatio = newRatio;
+            leftPanel.style.width = `${splitRatio}%`;
+            rightPanel.style.width = `${100 - splitRatio}%`;
+        }
+
+        function onMouseMove(e) { if (!isDragging) return; updateRatio(e.clientX); }
+        function onTouchMove(e) { if (!isDragging) return; updateRatio(e.touches[0].clientX); }
+        function onMouseUp() {
+            if (isDragging) {
+                isDragging = false;
+                document.body.classList.remove('no-select');
+                document.body.style.cursor = '';
+                resizer.classList.remove('bg-gray-100');
+                document.getElementById('resizer-line').classList.remove('bg-[#5850ec]');
+                document.getElementById('resizer-handle').classList.remove('border-[#5850ec]');
+                document.getElementById('resizer-icon').setAttribute('stroke', '#64748B');
+            }
+        }
+
+        resizer.addEventListener('mousedown', () => {
+            isDragging = true;
+            document.body.classList.add('no-select');
+            document.body.style.cursor = 'col-resize';
+            resizer.classList.add('bg-gray-100');
+            document.getElementById('resizer-line').classList.add('bg-[#5850ec]');
+            document.getElementById('resizer-handle').classList.add('border-[#5850ec]');
+            document.getElementById('resizer-icon').setAttribute('stroke', '#5850ec');
+        });
+
+        resizer.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            document.body.classList.add('no-select');
+            resizer.classList.add('bg-gray-100');
+            document.getElementById('resizer-line').classList.add('bg-[#5850ec]');
+            document.getElementById('resizer-handle').classList.add('border-[#5850ec]');
+            document.getElementById('resizer-icon').setAttribute('stroke', '#5850ec');
+        }, { passive: true });
+
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('touchmove', onTouchMove, { passive: true });
+        document.addEventListener('mouseup', onMouseUp);
+        document.addEventListener('touchend', onMouseUp);
+
+        // --- INITIAL RENDER ---
+        renderApp();
+
+    </script>
+</body>
+</html>
